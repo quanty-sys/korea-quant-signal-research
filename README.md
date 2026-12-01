@@ -1,82 +1,93 @@
-# 해외 선행연구 기반 가격·거래량 퀀트 신호의 한국 주식시장 적합성
-**기준선 비교, 시장국면, 거래비용을 고려한 이벤트 전략 연구** (단국대학교 경제학과 학사학위논문, 2026)
+# KIS 퀀트 자동매매 시스템
+한국투자증권 Open API(모의투자)로 **유니버스 구성 → 시장 국면 판별 → 팩터 점수 → 이벤트 탐지 → 목표 비중 → 주문·체결 확인 → 텔레그램 알림**까지 자동화한 시스템입니다.
+2026년 9~10월 단국대 경영경제대학 모의투자 대회(1억 원 계좌)에 실제로 투입해 운영했습니다.
 
-📄 **[논문 전문 PDF](korea_price_volume_signals_kim_taehoon_2026.pdf)**
-
-> 해외 연구에서 효과가 보고된 가격·거래량 신호 4종이 한국 시장에서도 **실제로 거래 가능한 조건에서** 통하는지 검증한 연구입니다.
-
-## 한눈에 보기
-| 항목 | 내용 |
-|---|---|
-| 표본 | 코스피200·코스닥150 구성종목 **350개**, 2015-04 ~ 2026-10 |
-| 이벤트 | 거래량 급증 · 가격 충격(상승/하락) · 신고가 돌파 · 급락 후 반등 → **105,175건** (중복 제거 후) |
-| 진입 | 신호 확인 후 **다음 날 시가** 진입 (실제 체결 가능한 가격) |
-| 비교 기준 | 0이 아니라 **같은 종목의 이벤트 없는 날(기준선, 425,354건)** |
-| 비용 | 왕복 **0.30%** (거래세 0.20% + 수수료 0.03% + 슬리피지 0.07%), 0.1~0.5% 민감도 분석 |
-| 통계 | 종목×날짜 이중 군집 표준오차, 날짜 군집 부트스트랩 1,000회, Benjamini-Hochberg 다중검정 |
-
-## 연구 동기
-교내 모의투자 대회에서 직접 만든 자동매매 시스템([kis-quant-trading-system](https://github.com/quanty-sys/kis-quant-trading-system))을 운영한 결과 수익률이 **−13%**였습니다. 시스템에 넣었던 이벤트 신호가 한국 시장에서 정말 유효했는지 확인하려고 시작한 연구입니다.
-
-## 주요 결과
-1. **평균은 양수, 중앙값은 음수**: 이벤트 후 5거래일 초과수익은 평균 +0.29%, 중앙값 −0.43%. 상위 1%를 빼면 평균도 −0.11%로, 소수의 큰 상승이 평균을 끌어올린 구조.
-2. **기준선과 비교하면 효과 없음**: 이벤트 없는 날(평균 +0.21%, 중앙값 −0.30%)과 비교해 평균 차이 +0.08%p(유의하지 않음), 중앙값 차이 **−0.13%p(유의하게 낮음)**.
-3. **단기 반전만 남음**: 상승 가격 충격 뒤에는 중앙값이 −0.35%p 낮고, 하락 가격 충격 뒤에는 +0.31%p 높음. 거래량 급증(−0.28%p)과 신고가 돌파(−0.43%p)는 오히려 낮음.
-4. **조건부 효과**: VIX > 25인 고변동성 국면의 급락 후 반등은 기준선 대비 평균 **+1.15%p**, 중앙값 **+0.81%p**로 유의. 2020년을 빼도 유지되지만 크기는 시기마다 다름.
-5. **비용 차감 후 통과 조합 0개**: 17개 조합 × 5개 국면 중 비용 0.30%를 뺀 뒤에도 신뢰구간 하한이 0보다 큰 조합은 없음. 비용을 0.1%로 낮춰도 같음.
-6. **표본외 검증**: 앞 70% 구간 상위 20% 조합의 중앙값 +0.72% → 뒤 30% 구간에서 −0.32%.
-
-**결론**: 해외 연구 기반 신호를 한국 시장에 그대로 매매 신호로 쓰기는 어렵습니다. 고변동성 급락 후 반등은 유동성 공급 보상(Nagel, 2012)과 같은 방향의 조건부 결과로, 추가 검증이 필요합니다.
-
-![누적 초과수익 경로](fig1_cumulative_excess_path.png)
-![조합별 중앙값과 거래비용](fig2_median_vs_cost.png)
+## 시스템 구조
+```
+universe.py (187종목)  ──▶  data_layer.py (yfinance)
+                                   │
+          regime.py (상승/중립/하락/고변동성)  ──▶  factors.py (모멘텀·단기반전·저변동성·업종모멘텀)
+                                   │
+          events.py (이벤트 탐지·검증)  ◀──  research_engine.py (과거 이벤트 성과 DB)
+                                   │
+          portfolio.py (목표 비중) + etf_overlay.py (변동성 타겟팅 ETF/현금)
+                                   │
+          order_engine.py (주문 수량) ──▶ kis_api.py (주문·잔고·체결 확인)
+                                   │
+          notifier.py (텔레그램)  ◀──  scheduler.py (장중 1시간 루프) / main.py (리밸런싱)
+```
 
 ## 파일 구성
-| 구분 | 파일 | 설명 |
+**실전 매매**
+| 파일 | 역할 |
+|---|---|
+| `config.py` | 모든 설정값. `[문헌근거]`(학술 근거)와 `[TODO-검증]`(재검증 필요)을 구분해 표시 |
+| `universe_snapshot.py` / `universe.py` / `industry_map.py` | 종목 리스트, yfinance 유효성 검증, 업종 분류 |
+| `data_layer.py` | 가격 데이터 다운로드 (연구용 장기 데이터와 실전용 최근 데이터 분리) |
+| `regime.py` | 코스피 이동평균·수익률·VIX로 시장 국면 판별 |
+| `factors.py` | 4개 팩터 점수 (Jegadeesh & Titman 1993, Jegadeesh 1990 등) |
+| `events.py` | 거래량 급증·가격 충격·신고가 돌파·급락 후 반등 탐지 |
+| `portfolio.py` | 목표 비중 계산, 비중 상한 초과분 재분배, 리밸런싱 주문 |
+| `etf_overlay.py` | 변동성 타겟팅으로 ETF·현금 비중 결정 |
+| `order_engine.py` | 목표 비중 차이 → 실제 주문 수량 (현금·보유량 한도 체크) |
+| `kis_api.py` | 인증(토큰 캐싱), 잔고·매수가능금액 조회, 주문, 체결 확인 |
+| `notifier.py` | 텔레그램 알림 (주문, 1시간 수익률, 이벤트) |
+| `main.py` | 주간 리밸런싱 파이프라인 `run_daily_pipeline()` |
+| `scheduler.py` | 장중 루프 `run_market_hours_loop()` (이벤트 스캔·PnL·잔고 대사) |
+
+**연구·진단 (실전 매매와 분리)**
+| 파일 | 역할 |
+|---|---|
+| `research_engine.py` | 10년치 과거 이벤트 성과 DB 생성 → [논문 연구](https://github.com/quanty-sys/korea-quant-signal-research)의 원자료 |
+| `event_diagnostics.py` | 오늘 이벤트가 왜 통과/탈락했는지, 월평균 매수 빈도 진단 |
+| `conditional_event_study.py` | "반응 확인 후 매수" 가설 검증 (플라시보 대비, 기각됨) |
+| `rebalance_schedule_study.py` | 남은 대회 기간의 리밸런싱 횟수·시점 비교 백테스트 |
+| `market_analog.py` | 과거 유사 국면 탐색 (walk-forward, 매매 신호로는 미사용) |
+| `position_manager.py` | 매도 이벤트 엔진 (실전 사고 후 비활성화, 기록용) |
+
+## 설계 원칙
+- **숫자를 임의로 정하지 않는다**: 파라미터마다 문헌 근거 또는 검증 필요 여부를 표시하고, 이벤트 비중은 과거 (이벤트 × 국면) 중앙값에서 거래비용을 뺀 기대 순알파로 결정
+- **주문 접수 ≠ 체결**: `CREATED → SUBMITTED → ACCEPTED → FILL_CHECK → FILLED / PARTIAL / FAILED / UNKNOWN`
+- **매도 체결 확인 후 매수**: 매도 → 잔고 재조회 → 갱신된 현금으로 매수 수량 재계산
+- **불확실하면 주문하지 않는다**: 잔고 조회 실패 시 그 사이클의 리밸런싱을 건너뜀
+- `DRY_RUN`(기본값 True) / LIVE 완전 분리
+
+## 실전 운영 중 발견하고 고친 문제
+| 문제 | 원인 | 해결 |
 |---|---|---|
-| 논문 | `korea_price_volume_signals_kim_taehoon_2026.pdf` | 논문 전문 |
-| 코드 | `main_analysis.py` | ★ 최종 분석 (논문 Ⅴ·Ⅵ장의 모든 표·그림) |
-| 코드 | `paper_analysis.py` | 공통 모듈: 컬럼 탐지, 중복 제거, 통계 함수, 그림 스타일 |
-| 코드 (이전 단계) | `baseline_analysis.py` | 1차: 기준선(이벤트 없는 날) 비교 도입 |
-| 코드 (이전 단계) | `robustness_analysis.py` | 2차: 진입가·지수·배당 가정 변경(V0~V4) 강건성 |
-| 결과 | `summary_main.md` | 최종 분석 전체 수치 요약 |
-| 결과 | `T_*.csv` (12개) | 논문 표의 원자료 |
-| 결과 | `fig1_cumulative_excess_path.png`, `fig2_median_vs_cost.png` | 논문 그림 |
-| 데이터 | `kospi200_constituents_20261101.csv`, `kosdaq150_constituents_20261101.csv` | KRX 지수 구성종목 (2026-11-01 기준) |
-| 데이터 | `sample_universe.csv`, `sample_note.txt` | 실제 분석에 쓴 350개 종목 목록 |
+| Colab 재시작마다 리밸런싱 중복 실행 | "오늘 리밸런싱 여부"가 메모리에만 있었음 | 파일 기반 저장 (`last_rebalance_date.json`) |
+| 종목당 이중 주문 → 일일 주문 한도(20건) 초과, 방어용 ETF 미편입 | 잔고는 6자리 코드, 시스템은 `.KS/.KQ` 코드 사용 | `resolve_ticker()`로 코드 정규화 |
+| 체결 확인 불가 | 모의투자 체결조회 응답 구조가 문서에 없음 | 실제 주문 raw 응답 분석 → 주문 직전 스냅샷 대비 **누적 체결량 델타**로 판정 |
+| 현금 22~59%가 투자되지 않음 | ① 매도 전 현금으로 매수 수량 계산 ② 상한 초과분이 한 종목에만 재분배 ③ 자투리 비중이 최소 거래 단위에 걸림 | 매도 후 재계산, water-filling 재분배, 목표 0%면 전량 청산 → **투자 비중 97.5%** 달성 |
+| 주문가능현금이 1억으로 고정 표시 | 예수금 필드가 당일 매수를 반영하지 않음 | 매수가능조회 API(`ord_psbl_cash`)로 교체 |
+| "총자산 1억, 보유 없음" 가짜 알림 | 조회 실패값 0을 기본값으로 덮어씀 (`0 or 1억`) | 실패 플래그 추가, 실패 시 스킵 |
+| 보유 종목 대량 매도 | 적용 가능한 검사가 1개뿐이면 그 하나로 매도 점수 100점 | 최소 검사 수 도입 → 이후 매도 엔진 자체 제거 |
+| 같은 이벤트 알림 중복 발송 | 루프가 끝나야 "본 이벤트" 저장 | 이벤트마다 즉시 저장 |
+| 소표본 이벤트에 최대 비중 베팅 가능 | 대체 통계의 표본 수를 재확인하지 않음 | 신뢰 표본 미달이면 판단 보류 |
 
-## 분석 흐름
-```
-이벤트 탐지 (kis-quant-trading-system/research_engine.py → event_outcomes.csv)
-   → 중복 제거 (같은 종목·이벤트 5거래일 이내 재발생 제외)
-   → 가격 재다운로드, 다음 날 시가 진입·시장별 지수·배당 일치 기준 초과수익 계산 (V4, 주 분석)
-   → 기준선 비교 · 국면별 비교 · 비용 판정 · 표본외/연도별 검증
-```
-
-방법을 바꾸며 결과를 다시 확인한 과정:
-| 사양 | 진입가 | 비교 지수 | 배당 |
-|---|---|---|---|
-| V0 (초기) | 신호일 종가 | 코스피 | 포함 |
-| V1 | 다음 날 시가 | 코스피 | 포함 |
-| V2 | 신호일 종가 | 시장별 | 포함 |
-| V3 | 신호일 종가 | 코스피 | 제외 |
-| **V4 (주 분석)** | **다음 날 시가** | **시장별** | **제외** |
+## 결과와 회고
+- 대회 최종 수익률 **−13%**
+- 진단 결과 실전 이벤트 대부분이 거래비용 차감 후 기대 순알파 기준을 넘지 못함 → 대회 중 이벤트 매수를 **알림 전용**으로 전환하고 팩터 리밸런싱(주 1회)만 유지
+- 이 결과를 계기로 신호의 유효성을 체계적으로 검증한 것이 [korea-quant-signal-research](https://github.com/quanty-sys/korea-quant-signal-research)
 
 ## 실행 방법 (Google Colab)
 ```python
-!pip install -q yfinance scipy
-!apt-get -qq install fonts-nanum   # 그림 한글 폰트, 설치 후 런타임 재시작
+!pip install -q -r requirements.txt
+from google.colab import userdata
+import main, scheduler
 
-import pandas as pd
-import main_analysis as ma
-
-outcome_df = pd.read_csv("event_outcomes.csv")   # 이벤트 1건 = 1행
-res = ma.run_main(outcome_df)                    # 결과는 main_outputs/ 폴더
+keys = dict(
+    kis_app_key=userdata.get("KIS_APP_KEY"),
+    kis_app_secret=userdata.get("KIS_APP_SECRET"),
+    kis_account_no=userdata.get("KIS_ACCOUNT_NO"),
+    telegram_token=userdata.get("TELEGRAM_BOT_TOKEN"),
+    telegram_chat_id=userdata.get("TELEGRAM_CHAT_ID"),
+)
+main.run_daily_pipeline(**keys)                                  # 주간 리밸런싱
+scheduler.run_market_hours_loop(**keys, include_rebalance=False) # 매일 장중 루프
 ```
-> 이벤트 원자료(`event_outcomes.csv`, 약 13만 행)는 용량 문제로 올리지 않았습니다. 자동매매 저장소의 `research_engine.run_event_research()`로 다시 만들 수 있습니다.
+> API 키는 코드에 쓰지 않고 Colab Secrets에서 읽습니다. `config.DRY_RUN = True`(기본값)면 실제 주문 없이 신호와 알림만 생성합니다.
 
-## 한계
-- 2026-11 기준 구성종목을 써서 **생존편향**이 있음 (상장폐지·지수 제외 종목 미포함)
-- 이벤트 임계값과 국면 기준은 연구자가 정한 값이며, 다른 값에서의 결과는 향후 과제
-- 수수료·슬리피지는 가정치이고, 포트폴리오 단위 성과는 다루지 않음
-- yfinance 무료 자료의 가격 오류 가능성
+초기 설계 메모와 파라미터별 근거는 [docs/DEVELOPMENT_NOTES.md](docs/DEVELOPMENT_NOTES.md)에 있습니다.
+
+> 모의투자 환경에서 개발·검증한 코드이며 투자 권유 목적이 아닙니다.
