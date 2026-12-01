@@ -1,0 +1,16 @@
+﻿regime,min_n,n_eligible,stage1_bh,stage1_ci,stage2
+ALL,20,17,0,0,0
+bull,20,16,0,0,0
+neutral,20,13,0,0,0
+bear,20,13,1,1,0
+high_volatility,20,13,0,1,0
+ALL,30,17,0,0,0
+bull,30,16,0,0,0
+neutral,30,13,0,0,0
+bear,30,13,1,1,0
+high_volatility,30,13,0,1,0
+ALL,50,16,0,0,0
+bull,50,14,0,0,0
+neutral,50,13,0,0,0
+bear,50,13,1,1,0
+high_volatility,50,13,0,1,0

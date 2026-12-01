@@ -1,0 +1,9 @@
+__pycache__/
+.ipynb_checkpoints/
+*.hwp
+*.hwpx
+# 대용량 원자료는 올리지 않음 (research_engine으로 재생성 가능)
+event_outcomes.csv
+events_main.csv
+main_outputs/
+paper_outputs/
