@@ -1,7 +1,7 @@
 # 해외 선행연구 기반 가격·거래량 퀀트 신호의 한국 주식시장 적합성
 **기준선 비교, 시장국면, 거래비용을 고려한 이벤트 전략 연구** (단국대학교 경제학과 학사학위논문, 2026)
 
-📄 **[논문 전문 PDF](paper/korea_price_volume_signals_kim_taehoon_2026.pdf)**
+📄 **[논문 전문 PDF](korea_price_volume_signals_kim_taehoon_2026.pdf)**
 
 > 해외 연구에서 효과가 보고된 가격·거래량 신호 4종이 한국 시장에서도 **실제로 거래 가능한 조건에서** 통하는지 검증한 연구입니다.
 
@@ -16,7 +16,7 @@
 | 통계 | 종목×날짜 이중 군집 표준오차, 날짜 군집 부트스트랩 1,000회, Benjamini-Hochberg 다중검정 |
 
 ## 연구 동기
-교내 모의투자 대회에서 직접 만든 자동매매 시스템([kis-quant-trading-system](../kis-quant-trading-system))을 운영한 결과 수익률이 **−13%**였습니다. 시스템에 넣었던 이벤트 신호가 한국 시장에서 정말 유효했는지 확인하려고 시작한 연구입니다.
+교내 모의투자 대회에서 직접 만든 자동매매 시스템([kis-quant-trading-system](https://github.com/quanty-sys/kis-quant-trading-system))을 운영한 결과 수익률이 **−13%**였습니다. 시스템에 넣었던 이벤트 신호가 한국 시장에서 정말 유효했는지 확인하려고 시작한 연구입니다.
 
 ## 주요 결과
 1. **평균은 양수, 중앙값은 음수**: 이벤트 후 5거래일 초과수익은 평균 +0.29%, 중앙값 −0.43%. 상위 1%를 빼면 평균도 −0.11%로, 소수의 큰 상승이 평균을 끌어올린 구조.
@@ -28,27 +28,22 @@
 
 **결론**: 해외 연구 기반 신호를 한국 시장에 그대로 매매 신호로 쓰기는 어렵습니다. 고변동성 급락 후 반등은 유동성 공급 보상(Nagel, 2012)과 같은 방향의 조건부 결과로, 추가 검증이 필요합니다.
 
-![누적 초과수익 경로](results/figures/fig1_cumulative_excess_path.png)
-![조합별 중앙값과 거래비용](results/figures/fig2_median_vs_cost.png)
+![누적 초과수익 경로](fig1_cumulative_excess_path.png)
+![조합별 중앙값과 거래비용](fig2_median_vs_cost.png)
 
-## 폴더 구조
-```
-korea-quant-signal-research/
-├── README.md
-├── requirements.txt
-├── paper/                     # 논문 전문 PDF
-├── src/
-│   ├── paper_analysis.py      # 공통 모듈: 컬럼 탐지, 중복 제거, 통계 함수, 그림 스타일
-│   ├── main_analysis.py       # ★ 최종 분석 (논문 Ⅴ·Ⅵ장의 모든 표·그림)
-│   └── earlier/               # 피드백 반영 과정의 이전 단계 분석 (기록용)
-│       ├── baseline_analysis.py    # 1차: 기준선(이벤트 없는 날) 비교 도입
-│       └── robustness_analysis.py  # 2차: 진입가·지수·배당 가정 변경(V0~V4) 강건성
-├── data/universe/             # KRX 지수 구성종목 목록(2026-11-01 기준)과 사용 종목 목록
-└── results/
-    ├── summary_main.md        # 최종 분석 전체 수치 요약
-    ├── tables/                # 논문 표의 원자료 (CSV)
-    └── figures/
-```
+## 파일 구성
+| 구분 | 파일 | 설명 |
+|---|---|---|
+| 논문 | `korea_price_volume_signals_kim_taehoon_2026.pdf` | 논문 전문 |
+| 코드 | `main_analysis.py` | ★ 최종 분석 (논문 Ⅴ·Ⅵ장의 모든 표·그림) |
+| 코드 | `paper_analysis.py` | 공통 모듈: 컬럼 탐지, 중복 제거, 통계 함수, 그림 스타일 |
+| 코드 (이전 단계) | `baseline_analysis.py` | 1차: 기준선(이벤트 없는 날) 비교 도입 |
+| 코드 (이전 단계) | `robustness_analysis.py` | 2차: 진입가·지수·배당 가정 변경(V0~V4) 강건성 |
+| 결과 | `summary_main.md` | 최종 분석 전체 수치 요약 |
+| 결과 | `T_*.csv` (12개) | 논문 표의 원자료 |
+| 결과 | `fig1_cumulative_excess_path.png`, `fig2_median_vs_cost.png` | 논문 그림 |
+| 데이터 | `kospi200_constituents_20261101.csv`, `kosdaq150_constituents_20261101.csv` | KRX 지수 구성종목 (2026-11-01 기준) |
+| 데이터 | `sample_universe.csv`, `sample_note.txt` | 실제 분석에 쓴 350개 종목 목록 |
 
 ## 분석 흐름
 ```
@@ -72,8 +67,7 @@ korea-quant-signal-research/
 !pip install -q yfinance scipy
 !apt-get -qq install fonts-nanum   # 그림 한글 폰트, 설치 후 런타임 재시작
 
-import pandas as pd, sys
-sys.path.insert(0, "src")
+import pandas as pd
 import main_analysis as ma
 
 outcome_df = pd.read_csv("event_outcomes.csv")   # 이벤트 1건 = 1행
